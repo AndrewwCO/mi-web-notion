@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Florida Legal Assistant — RAG System</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0a0f1e;
+    --navy2: #0f172a;
+    --navy3: #1e293b;
+    --navy4: #273449;
+    --gold: #c9943a;
+    --gold-light: #e8b866;
+    --gold-pale: rgba(201,148,58,0.12);
+    --blue: #3b82f6;
+    --blue-pale: rgba(59,130,246,0.1);
+    --green: #10b981;
+    --green-pale: rgba(16,185,129,0.1);
+    --red: #ef4444;
+    --red-pale: rgba(239,68,68,0.1);
+    --amber: #f59e0b;
+    --amber-pale: rgba(245,158,11,0.1);
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #475569;
+    --border: rgba(255,255,255,0.07);
+    --border-gold: rgba(201,148,58,0.3);
+    --font-serif: 'DM Serif Display', Georgia, serif;
+    --font-sans: 'Outfit', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--navy);
+    color: var(--text-primary);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* LAYOUT */
+  .wrapper {
+    display: flex;
+    min-height: 100vh;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* SIDEBAR NAV */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    background: rgba(10,15,30,0.8);
+    border-right: 1px solid var(--border);
+    padding: 2rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    backdrop-filter: blur(12px);
+    animation: fadeSlideLeft 0.6s ease both;
+  }
+
+  .sidebar-logo {
+    font-family: var(--font-serif);
+    font-size: 13px;
+    color: var(--gold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-gold);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sidebar-logo span { font-size: 20px; }
+
+  .nav-label {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 1rem 0 0.4rem 0.5rem;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0.45rem 0.75rem;
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s;
+    border: 1px solid transparent;
+  }
+
+  .nav-item:hover, .nav-item.active {
+    background: var(--gold-pale);
+    color: var(--gold-light);
+    border-color: var(--border-gold);
+  }
+
+  .nav-num {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    min-width: 14px;
+  }
+
+  /* MAIN CONTENT */
+  .main {
+    flex: 1;
+    max-width: 760px;
+    padding: 3rem 3rem 6rem;
+    animation: fadeUp 0.7s ease both;
+  }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    background: linear-gradient(135deg, #0d1b35 0%, #1a2f54 40%, #1e3a5f 70%, #1a2a20 100%);
+    border-radius: 16px;
+    padding: 2.5rem 2.5rem 2rem;
+    margin-bottom: 2.5rem;
+    border: 1px solid var(--border-gold);
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 260px; height: 260px;
+    background: radial-gradient(circle, rgba(201,148,58,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero::after {
+    content: '⚖';
+    position: absolute;
+    bottom: -20px; right: 20px;
+    font-size: 120px;
+    opacity: 0.04;
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  .hero-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 0.75rem;
+  }
+
+  .hero-title {
+    font-family: var(--font-serif);
+    font-size: 36px;
+    line-height: 1.1;
+    color: #fff;
+    margin-bottom: 0.5rem;
+  }
+
+  .hero-title em {
+    font-style: italic;
+    color: var(--gold-light);
+  }
+
+  .hero-sub {
+    font-size: 13.5px;
+    color: var(--text-secondary);
+    margin-bottom: 1.75rem;
+    font-weight: 300;
+  }
+
+  .hero-props {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .prop-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 100px;
+    padding: 4px 12px 4px 8px;
+    font-size: 11.5px;
+  }
+
+  .prop-key {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .prop-val { color: var(--text-primary); font-weight: 500; }
+  .prop-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+  }
+  .dot-green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot-blue { background: var(--blue); }
+  .dot-amber { background: var(--amber); }
+  .dot-gray { background: var(--text-muted); }
+
+  /* TOC */
+  .toc-box {
+    background: var(--navy2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .toc-header {
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.75rem;
+  }
+
+  .toc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .toc-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+
+  .toc-link:hover {
+    background: var(--gold-pale);
+    color: var(--gold-light);
+  }
+
+  .toc-num {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    min-width: 16px;
+  }
+
+  /* SECTIONS */
+  .section {
+    margin-bottom: 3rem;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .section-divider {
+    height: 1px;
+    background: linear-gradient(90deg, var(--border-gold) 0%, transparent 100%);
+    margin-bottom: 1.5rem;
+  }
+
+  .h1 {
+    font-family: var(--font-serif);
+    font-size: 24px;
+    color: var(--text-primary);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .h1-num {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--gold);
+    font-weight: 500;
+  }
+
+  .h2 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: 0.02em;
+    margin: 1.5rem 0 0.75rem;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+  }
+
+  .h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin: 1rem 0 0.5rem;
+  }
+
+  .body-text {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.75;
+    margin-bottom: 1rem;
+    font-weight: 300;
+  }
+
+  /* CALLOUTS */
+  .callout {
+    display: flex;
+    gap: 12px;
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    margin: 1rem 0;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.65;
+    border-left: 3px solid;
+  }
+
+  .callout-icon { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+
+  .callout-blue {
+    background: var(--blue-pale);
+    border-color: var(--blue);
+  }
+  .callout-green {
+    background: var(--green-pale);
+    border-color: var(--green);
+  }
+  .callout-amber {
+    background: var(--amber-pale);
+    border-color: var(--amber);
+  }
+
+  /* TECH CHIPS */
+  .tech-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0.5rem 0;
+  }
+
+  .chip {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 4px;
+    background: var(--navy3);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    transition: all 0.2s;
+  }
+  .chip:hover {
+    border-color: var(--gold);
+    color: var(--gold-light);
+  }
+
+  /* FLOW STEPS */
+  .flow-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 0.75rem 0 1rem;
+    position: relative;
+  }
+
+  .flow-steps::before {
+    content: '';
+    position: absolute;
+    left: 17px;
+    top: 26px;
+    bottom: 26px;
+    width: 1px;
+    background: linear-gradient(180deg, var(--border-gold) 0%, transparent 100%);
+  }
+
+  .flow-step {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 0.85rem 1rem;
+    background: var(--navy2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: all 0.2s;
+    cursor: default;
+  }
+
+  .flow-step:hover {
+    border-color: rgba(201,148,58,0.25);
+    background: rgba(201,148,58,0.04);
+    transform: translateX(3px);
+  }
+
+  .step-num {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: var(--navy3);
+    border: 1px solid var(--border-gold);
+    color: var(--gold);
+  }
+
+  .step-num.phase-b {
+    background: rgba(245,158,11,0.1);
+    border-color: rgba(245,158,11,0.4);
+    color: var(--amber);
+  }
+
+  .step-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 2px;
+  }
+
+  .step-desc {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    font-weight: 300;
+  }
+
+  /* FILES GRID */
+  .files-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+    margin: 0.75rem 0;
+  }
+
+  .file-card {
+    background: var(--navy2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .file-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--gold-pale) 0%, transparent 60%);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .file-card:hover::before { opacity: 1; }
+  .file-card:hover {
+    border-color: var(--border-gold);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  }
+
+  .file-icon { font-size: 18px; margin-bottom: 6px; position: relative; z-index: 1; }
+  .file-name {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 3px;
+    position: relative; z-index: 1;
+    word-break: break-all;
+  }
+  .file-desc {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    line-height: 1.4;
+    position: relative; z-index: 1;
+  }
+
+  /* COMPARE TABLE */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    margin: 0.75rem 0;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .compare-table th {
+    padding: 9px 14px;
+    background: var(--navy3);
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+
+  .compare-table td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-secondary);
+    background: var(--navy2);
+  }
+
+  .compare-table tr:last-child td { border-bottom: none; }
+  .compare-table tr:hover td { background: rgba(201,148,58,0.04); }
+
+  .old {
+    color: #f87171;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-decoration: line-through;
+    opacity: 0.7;
+  }
+
+  .new {
+    color: var(--green);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  /* CODE BLOCK */
+  .code-block {
+    background: #060d1a;
+    border: 1px solid rgba(59,130,246,0.15);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    margin: 0.75rem 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: #93c5fd;
+    line-height: 1.75;
+    overflow-x: auto;
+    position: relative;
+  }
+
+  .code-block::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, var(--blue) 0%, transparent 70%);
+    opacity: 0.4;
+  }
+
+  .cb-label {
+    font-size: 9.5px;
+    color: #334155;
+    font-family: var(--font-sans);
+    margin-bottom: 0.6rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .code-kw { color: #f472b6; }
+  .code-str { color: #86efac; }
+  .code-cm { color: #334155; font-style: italic; }
+  .code-fn { color: #fbbf24; }
+  .code-num { color: #fb923c; }
+
+  /* INLINE CODE */
+  .inline-code {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    background: var(--navy3);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--gold-light);
+  }
+
+  /* TOGGLE */
+  .toggle {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 6px 0;
+  }
+
+  .toggle-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    user-select: none;
+    background: var(--navy2);
+    transition: background 0.15s;
+  }
+
+  .toggle-head:hover { background: rgba(201,148,58,0.06); }
+
+  .toggle-arrow {
+    font-size: 9px;
+    color: var(--gold);
+    transition: transform 0.2s;
+    flex-shrink: 0;
+  }
+  .toggle-arrow.open { transform: rotate(90deg); }
+
+  .toggle-body {
+    padding: 0.75rem 1rem 1rem 2.5rem;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    background: var(--navy);
+    font-weight: 300;
+  }
+  .toggle-body.hidden { display: none; }
+
+  /* QUERY STEPS */
+  .query-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0.75rem 0;
+  }
+
+  .q-step {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .q-step:hover { border-color: rgba(201,148,58,0.2); }
+
+  .q-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0.7rem 1rem;
+    cursor: pointer;
+    background: var(--navy2);
+    transition: background 0.15s;
+  }
+  .q-head:hover { background: rgba(201,148,58,0.06); }
+
+  .q-num {
+    width: 24px; height: 24px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: var(--navy3);
+    border: 1px solid var(--border-gold);
+    color: var(--gold);
+  }
+
+  .q-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    flex: 1;
+  }
+
+  .q-badge {
+    font-size: 10px;
+    font-family: var(--font-mono);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+  .q-badge-gray { background: var(--navy3); color: var(--text-muted); border: 1px solid var(--border); }
+  .q-badge-blue { background: var(--blue-pale); color: var(--blue); border: 1px solid rgba(59,130,246,0.3); }
+  .q-badge-green { background: var(--green-pale); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+  .q-badge-amber { background: var(--amber-pale); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
+
+  .q-arrow {
+    font-size: 9px;
+    color: var(--gold);
+    transition: transform 0.2s;
+  }
+  .q-arrow.open { transform: rotate(90deg); }
+
+  .q-body {
+    padding: 0.85rem 1rem;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    display: none;
+    background: var(--navy);
+    font-weight: 300;
+  }
+  .q-body.show { display: block; }
+
+  /* BUTTONS */
+  .action-btns {
+    display: flex;
+    gap: 8px;
+    margin-top: 1.25rem;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 7px 14px;
+    border-radius: 7px;
+    border: 1px solid var(--border-gold);
+    background: var(--gold-pale);
+    color: var(--gold-light);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.02em;
+  }
+
+  .btn:hover {
+    background: rgba(201,148,58,0.2);
+    border-color: var(--gold);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(201,148,58,0.15);
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeSlideLeft {
+    from { opacity: 0; transform: translateX(-16px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--navy4); border-radius: 10px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .main { padding: 2rem 1.25rem 4rem; }
+    .hero-title { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <span>⚖️</span> Florida RAG
+    </div>
+    <div class="nav-label">Documentación</div>
+    <a class="nav-item" href="#s1"><span class="nav-num">01</span> Descripción</a>
+    <a class="nav-item" href="#s2"><span class="nav-num">02</span> Flujo RAG</a>
+    <a class="nav-item" href="#s3"><span class="nav-num">03</span> Archivos</a>
+    <a class="nav-item" href="#s4"><span class="nav-num">04</span> Mejoras</a>
+    <a class="nav-item" href="#s5"><span class="nav-num">05</span> Consultas</a>
+    <a class="nav-item" href="#s6"><span class="nav-num">06</span> Prompts</a>
+    <a class="nav-item" href="#s7"><span class="nav-num">07</span> Ejecución</a>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- HERO -->
+    <div class="hero">
+      <div class="hero-eyebrow">Sistema RAG · Documentación Técnica</div>
+      <div class="hero-title">Florida <em>Legal</em><br>Assistant</div>
+      <div class="hero-sub">Documentación técnica completa del sistema RAG</div>
+      <div class="hero-props">
+        <div class="prop-pill">
+          <div class="prop-dot dot-green"></div>
+          <span class="prop-key">Estado</span>
+          <span class="prop-val">Completado</span>
+        </div>
+        <div class="prop-pill">
+          <div class="prop-dot dot-blue"></div>
+          <span class="prop-key">LLM</span>
+          <span class="prop-val">Gemini 2.5 Flash</span>
+        </div>
+        <div class="prop-pill">
+          <div class="prop-dot dot-blue"></div>
+          <span class="prop-key">Vector DB</span>
+          <span class="prop-val">ChromaDB</span>
+        </div>
+        <div class="prop-pill">
+          <div class="prop-dot dot-amber"></div>
+          <span class="prop-key">Embeddings</span>
+          <span class="prop-val">sentence-transformers</span>
+        </div>
+        <div class="prop-pill">
+          <div class="prop-dot dot-gray"></div>
+          <span class="prop-key">Backend</span>
+          <span class="prop-val">Flask · Python</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOC -->
+    <div class="toc-box">
+      <div class="toc-header">Tabla de contenidos</div>
+      <div class="toc-list">
+        <a class="toc-link" href="#s1"><span class="toc-num">1</span>Descripción del proyecto</a>
+        <a class="toc-link" href="#s2"><span class="toc-num">2</span>Flujo del sistema RAG</a>
+        <a class="toc-link" href="#s3"><span class="toc-num">3</span>Archivos del proyecto</a>
+        <a class="toc-link" href="#s4"><span class="toc-num">4</span>Mejoras implementadas</a>
+        <a class="toc-link" href="#s5"><span class="toc-num">5</span>Ejecución de consultas</a>
+        <a class="toc-link" href="#s6"><span class="toc-num">6</span>Prompt Engineering</a>
+        <a class="toc-link" href="#s7"><span class="toc-num">7</span>Cómo ejecutar</a>
+      </div>
+    </div>
+
+    <!-- S1 -->
+    <div class="section" id="s1">
+      <div class="section-divider"></div>
+      <div class="h1"><span class="h1-num">01</span>Descripción del proyecto</div>
+      <p class="body-text">Asistente legal especializado en transacciones inmobiliarias del estado de Florida. Implementa un sistema RAG completo que combina una base de conocimiento local con un LLM para generar respuestas precisas y verificables, con soporte bilingüe automático (español / inglés).</p>
+
+      <div class="callout callout-blue">
+        <span class="callout-icon">💡</span>
+        <span>RAG (<em>Retrieval Augmented Generation</em>) ancla las respuestas del LLM en documentos reales, reduciendo alucinaciones y mejorando la precisión frente a un chatbot tradicional.</span>
+      </div>
+
+      <div class="h3">Tecnologías</div>
+      <div class="tech-chips">
+        <span class="chip">Python 3.11+</span>
+        <span class="chip">Flask</span>
+        <span class="chip">ChromaDB</span>
+        <span class="chip">sentence-transformers</span>
+        <span class="chip">Gemini API</span>
+        <span class="chip">HTML / CSS / JS</span>
+        <span class="chip">all-MiniLM-L6-v2</span>
+      </div>
+    </div>
+
+    <!-- S2 -->
+    <div class="section" id="s2">
+      <div class="section-divider"></div>
+      <div class="h1"><span class="h1-num">02</span>Flujo del sistema RAG</div>
+      <p class="body-text">El sistema sigue dos fases: indexación (ocurre una sola vez al iniciar) y consulta (ocurre por cada pregunta del usuario).</p>
+
+      <div class="h2">Fase de indexación</div>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-num">1</div>
+          <div>
+            <div class="step-title">Carga de documentos</div>
+            <div class="step-desc">Los 6 archivos <span class="inline-code">.txt</span> de <span class="inline-code">/knowledge</span> se leen al arrancar el servidor.</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num">2</div>
+          <div>
+            <div class="step-title">Chunking</div>
+            <div class="step-desc">Cada documento se divide en fragmentos de <strong>400 caracteres</strong> con <strong>80 de overlap</strong> para no perder contexto en los bordes.</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num">3</div>
+          <div>
+            <div class="step-title">Embeddings</div>
+            <div class="step-desc">Cada chunk se convierte en un vector de <strong>384 dimensiones</strong> con <span class="inline-code">all-MiniLM-L6-v2</span>. Proceso 100% local.</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num">4</div>
+          <div>
+            <div class="step-title">ChromaDB</div>
+            <div class="step-desc">Vectores almacenados con distancia coseno en <span class="inline-code">/chroma_db</span>. Persiste en disco — solo se indexa una vez.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="h2">Fase de consulta</div>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-num phase-b">A</div>
+          <div>
+            <div class="step-title">Vectorizar pregunta</div>
+            <div class="step-desc">La pregunta del usuario se convierte al mismo espacio vectorial que los chunks.</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num phase-b">B</div>
+          <div>
+            <div class="step-title">Búsqueda semántica</div>
+            <div class="step-desc">ChromaDB recupera los <strong>2 chunks más similares</strong> por similitud coseno con sus scores de relevancia.</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num phase-b">C</div>
+          <div>
+            <div class="step-title">Prompt + Contexto</div>
+            <div class="step-desc">Los chunks recuperados se inyectan en el prompt antes de enviarlo a Gemini.</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num phase-b">D</div>
+          <div>
+            <div class="step-title">Respuesta final</div>
+            <div class="step-desc">Gemini genera la respuesta en el idioma de la pregunta usando el contexto recuperado.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- S3 -->
+    <div class="section" id="s3">
+      <div class="section-divider"></div>
+      <div class="h1"><span class="h1-num">03</span>Archivos del proyecto</div>
+      <div class="h2">Archivos principales</div>
+      <div class="files-grid">
+        <div class="file-card" onclick="sendPrompt('Explícame en detalle qué hace rag_system.py')">
+          <div class="file-icon">🐍</div>
+          <div class="file-name">rag_system.py</div>
+          <div class="file-desc">Motor RAG: chunking, embeddings, ChromaDB</div>
+        </div>
+        <div class="file-card" onclick="sendPrompt('Explícame qué hace app.py en el proyecto')">
+          <div class="file-icon">🚀</div>
+          <div class="file-name">app.py</div>
+          <div class="file-desc">Backend Flask + Gemini API</div>
+        </div>
+        <div class="file-card" onclick="sendPrompt('Explícame la interfaz web index.html del proyecto')">
+          <div class="file-icon">🌐</div>
+          <div class="file-name">index.html</div>
+          <div class="file-desc">Interfaz web del chat</div>
+        </div>
+        <div class="file-card">
+          <div class="file-icon">📋</div>
+          <div class="file-name">requirements.txt</div>
+          <div class="file-desc">Dependencias Python</div>
+        </div>
+      </div>
+
+      <div class="h2">Base de conocimiento <span class="inline-code">/knowledge</span></div>
+      <div class="files-grid">
+        <div class="file-card"><div class="file-icon">📄</div><div class="file-name">earnest_money.txt</div><div class="file-desc">Depósito de garantía</div></div>
+        <div class="file-card"><div class="file-icon">📄</div><div class="file-name">inspection_period.txt</div><div class="file-desc">Período de inspección</div></div>
+        <div class="file-card"><div class="file-icon">📄</div><div class="file-name">closing_process.txt</div><div class="file-desc">Proceso de cierre</div></div>
+        <div class="file-card"><div class="file-icon">📄</div><div class="file-name">financing_contingency.txt</div><div class="file-desc">Contingencias de financiamiento</div></div>
+        <div class="file-card"><div class="file-icon">📄</div><div class="file-name">buyer_rights.txt</div><div class="file-desc">Derechos del comprador</div></div>
+        <div class="file-card"><div class="file-icon">📄</div><div class="file-name">seller_obligations.txt</div><div class="file-desc">Obligaciones del vendedor</div></div>
+      </div>
+    </div>
+
+    <!-- S4 -->
+    <div class="section" id="s4">
+      <div class="section-divider"></div>
+      <div class="h1"><span class="h1-num">04</span>Mejoras implementadas</div>
+      <p class="body-text">Comparación entre la versión anterior (keyword matching) y la versión actual (RAG real):</p>
+
+      <table class="compare-table">
+        <thead>
+          <tr><th>Componente</th><th>Antes</th><th>Ahora</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Chunking</td><td class="old">Archivo completo</td><td class="new">400 chars + 80 overlap</td></tr>
+          <tr><td>Embeddings</td><td class="old">Ninguno</td><td class="new">sentence-transformers</td></tr>
+          <tr><td>Vector DB</td><td class="old">Ninguna</td><td class="new">ChromaDB (local)</td></tr>
+          <tr><td>Búsqueda</td><td class="old">Keyword matching</td><td class="new">Similitud coseno</td></tr>
+          <tr><td>LLM</td><td class="old">Claude Sonnet</td><td class="new">Gemini 2.5 Flash</td></tr>
+          <tr><td>Privacidad</td><td class="old">Cloud only</td><td class="new">Embeddings 100% local</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-green">
+        <span class="callout-icon">✓</span>
+        <span>Los embeddings corren completamente en local con <span class="inline-code">all-MiniLM-L6-v2</span>. Solo la generación final de texto usa la API de Google Gemini.</span>
+      </div>
+    </div>
+
+    <!-- S5 -->
+    <div class="section" id="s5">
+      <div class="section-divider"></div>
+      <div class="h1"><span class="h1-num">05</span>Ejecución de consultas</div>
+      <p class="body-text">Haz clic en cada paso para ver el detalle y el código correspondiente.</p>
+
+      <div class="query-steps">
+        <div class="q-step">
+          <div class="q-head" onclick="toggleQ(this)">
+            <div class="q-num">1</div>
+            <span class="q-label">Recepción de la pregunta</span>
+            <span class="q-badge q-badge-gray">POST /chat</span>
+            <span class="q-arrow">▶</span>
+          </div>
+          <div class="q-body">
+            El endpoint recibe la pregunta en JSON y la pasa al sistema RAG.
+            <div class="code-block">
+              <div class="cb-label">HTTP request</div>
+              <span class="code-kw">POST</span> /chat<br>
+              Content-Type: application/json<br><br>
+              { <span class="code-str">"mensaje"</span>: <span class="code-str">"What is an earnest money deposit?"</span> }
+            </div>
+          </div>
+        </div>
+        <div class="q-step">
+          <div class="q-head" onclick="toggleQ(this)">
+            <div class="q-num">2</div>
+            <span class="q-label">Vectorización de la consulta</span>
+            <span class="q-badge q-badge-blue">384 dims</span>
+            <span class="q-arrow">▶</span>
+          </div>
+          <div class="q-body">
+            La pregunta se convierte en un vector de 384 dimensiones con el mismo modelo usado en la indexación.
+            <div class="code-block">
+              <div class="cb-label">rag_system.py</div>
+              query_embedding = <span class="code-fn">_embedder.encode</span>([pregunta]).<span class="code-fn">tolist</span>()<br>
+              <span class="code-cm"># Vector: [-0.021, 0.083, 0.114, ..., -0.052]</span>
+            </div>
+          </div>
+        </div>
+        <div class="q-step">
+          <div class="q-head" onclick="toggleQ(this)">
+            <div class="q-num">3</div>
+            <span class="q-label">Búsqueda semántica en ChromaDB</span>
+            <span class="q-badge q-badge-green">coseno</span>
+            <span class="q-arrow">▶</span>
+          </div>
+          <div class="q-body">
+            ChromaDB compara el vector de la pregunta contra los 18 chunks almacenados y retorna los 2 más similares.
+            <div class="code-block">
+              <div class="cb-label">ChromaDB query</div>
+              resultados = collection.<span class="code-fn">query</span>(<br>
+              &nbsp;&nbsp;query_embeddings = query_embedding,<br>
+              &nbsp;&nbsp;n_results = <span class="code-num">2</span>,<br>
+              )<br><br>
+              <span class="code-cm"># earnest_money.txt | Relevancia: 0.89</span><br>
+              <span class="code-cm"># earnest_money.txt | Relevancia: 0.71</span>
+            </div>
+          </div>
+        </div>
+        <div class="q-step">
+          <div class="q-head" onclick="toggleQ(this)">
+            <div class="q-num">4</div>
+            <span class="q-label">Construcción del prompt con contexto</span>
+            <span class="q-badge q-badge-amber">RAG inject</span>
+            <span class="q-arrow">▶</span>
+          </div>
+          <div class="q-body">
+            Los chunks recuperados se inyectan en el prompt con su fuente y score de relevancia.
+            <div class="code-block">
+              <div class="cb-label">Prompt construido</div>
+              CONTEXT:<br>
+              <span class="code-str">"""</span><br>
+              [Fuente: earnest_money.txt | Relevancia: <span class="code-num">0.89</span>]<br>
+              An earnest money deposit is a payment...<br>
+              <span class="code-str">"""</span><br><br>
+              USER QUESTION:<br>
+              What is an earnest money deposit?
+            </div>
+          </div>
+        </div>
+        <div class="q-step">
+          <div class="q-head" onclick="toggleQ(this)">
+            <div class="q-num">5</div>
+            <span class="q-label">Generación con Gemini</span>
+            <span class="q-badge q-badge-blue">Google AI API</span>
+            <span class="q-arrow">▶</span>
+          </div>
+          <div class="q-body">
+            Gemini recibe el prompt con el contexto inyectado y genera una respuesta en el idioma detectado.
+            <div class="code-block">
+              <div class="cb-label">app.py</div>
+              response = client.messages.<span class="code-fn">create</span>(<br>
+              &nbsp;&nbsp;model = <span class="code-str">"gemini-2.5-flash"</span>,<br>
+              &nbsp;&nbsp;max_tokens = <span class="code-num">1024</span>,<br>
+              &nbsp;&nbsp;system = SYSTEM_PROMPT,<br>
+              &nbsp;&nbsp;messages = [{<span class="code-str">"role"</span>: <span class="code-str">"user"</span>, <span class="code-str">"content"</span>: prompt}],<br>
+              )
+            </div>
+          </div>
+        </div>
+        <div class="q-step">
+          <div class="q-head" onclick="toggleQ(this)">
+            <div class="q-num">6</div>
+            <span class="q-label">Retorno al cliente</span>
+            <span class="q-badge q-badge-gray">JSON</span>
+            <span class="q-arrow">▶</span>
+          </div>
+          <div class="q-body">
+            El servidor retorna la respuesta y el historial actualizado. La interfaz web lo renderiza con formato.
+            <div class="code-block">
+              <div class="cb-label">JSON response</div>
+              {<br>
+              &nbsp;&nbsp;<span class="code-str">"respuesta"</span>: <span class="code-str">"An earnest money deposit..."</span>,<br>
+              &nbsp;&nbsp;<span class="code-str">"historial"</span>: [{ ... }]<br>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- S6 -->
+    <div class="section" id="s6">
+      <div class="section-divider"></div>
+      <div class="h1"><span class="h1-num">06</span>Prompt Engineering</div>
+
+      <div class="toggle">
+        <div class="toggle-head" onclick="toggleBlock(this)">
+          <span class="toggle-arrow">▶</span>
+          System prompt separado
+        </div>
+        <div class="toggle-body hidden">Las instrucciones de rol y comportamiento viajan como <span class="inline-code">system</span> independiente de los mensajes del usuario, siguiendo las mejores prácticas de la API de Google Gemini.</div>
+      </div>
+      <div class="toggle">
+        <div class="toggle-head" onclick="toggleBlock(this)">
+          <span class="toggle-arrow">▶</span>
+          Delimitadores de contexto
+        </div>
+        <div class="toggle-body hidden">El contexto recuperado se enmarca con triple comillas <span class="inline-code">"""</span> para distinguirlo claramente de las instrucciones del sistema y la pregunta del usuario.</div>
+      </div>
+      <div class="toggle">
+        <div class="toggle-head" onclick="toggleBlock(this)">
+          <span class="toggle-arrow">▶</span>
+          Detección de idioma automática
+        </div>
+        <div class="toggle-body hidden">El system prompt instruye al modelo a detectar el idioma de cada pregunta y responder exclusivamente en ese idioma, habilitando soporte bilingüe sin lógica adicional.</div>
+      </div>
+      <div class="toggle">
+        <div class="toggle-head" onclick="toggleBlock(this)">
+          <span class="toggle-arrow">▶</span>
+          Metadatos en el contexto RAG
+        </div>
+        <div class="toggle-body hidden">Cada chunk incluye su archivo fuente y score de relevancia en el prompt. Esto permite al modelo evaluar la confiabilidad de la información antes de usarla en la respuesta.</div>
+      </div>
+    </div>
+
+    <!-- S7 -->
+    <div class="section" id="s7">
+      <div class="section-divider"></div>
+      <div class="h1"><span class="h1-num">07</span>Cómo ejecutar</div>
+
+      <div class="callout callout-amber">
+        <span class="callout-icon">⚠️</span>
+        <span>Necesitas una <strong>API Key de Google Gemini</strong>. Consíguela en <span class="inline-code">aistudio.google.com</span>.</span>
+      </div>
+
+      <div class="code-block">
+        <div class="cb-label">Terminal</div>
+        <span class="code-cm"># 1. Instalar dependencias</span><br>
+        pip install -r requirements.txt<br><br>
+        <span class="code-cm"># 2. Configurar API key</span><br>
+        <span class="code-kw">echo</span> <span class="code-str">"GEMINI_API_KEY=AIza..."</span> > .env<br><br>
+        <span class="code-cm"># 3. Iniciar servidor</span><br>
+        python app.py<br><br>
+        <span class="code-cm"># 4. Abrir en el navegador</span><br>
+        <span class="code-str">http://localhost:5000</span>
+      </div>
+
+      <div class="callout callout-green">
+        <span class="callout-icon">✓</span>
+        <span>La primera vez descarga el modelo de embeddings (~90 MB) e indexa los documentos automáticamente. Las siguientes veces reutiliza <span class="inline-code">/chroma_db</span> sin reindexar.</span>
+      </div>
+
+      <div class="action-btns">
+        <button class="btn" onclick="sendPrompt('Explícame más sobre cómo funciona ChromaDB en este proyecto')">ChromaDB en detalle ↗</button>
+        <button class="btn" onclick="sendPrompt('¿Cómo puedo agregar más documentos a la base de conocimiento del proyecto?')">Agregar documentos ↗</button>
+        <button class="btn" onclick="sendPrompt('¿Cómo puedo mejorar la precisión del RAG de este proyecto?')">Mejorar precisión del RAG ↗</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+function toggleQ(head) {
+  const body = head.nextElementSibling;
+  const arrow = head.querySelector('.q-arrow');
+  const open = body.classList.toggle('show');
+  arrow.classList.toggle('open', open);
+}
+
+function toggleBlock(head) {
+  const body = head.nextElementSibling;
+  const arrow = head.querySelector('.toggle-arrow');
+  const open = body.classList.toggle('hidden');
+  arrow.classList.toggle('open', !open);
+}
+
+// Active nav highlight on scroll
+const sections = document.querySelectorAll('.section[id]');
+const navLinks = document.querySelectorAll('.nav-item');
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      navLinks.forEach(link => link.classList.remove('active'));
+      const active = document.querySelector(`.nav-item[href="#${entry.target.id}"]`);
+      if (active) active.classList.add('active');
+    }
+  });
+}, { threshold: 0.3 });
+
+sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
